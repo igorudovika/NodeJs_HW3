@@ -184,7 +184,10 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
 
   const updated = await prisma.announcement.update({
     where: { id },
-    data: req.body,
+    data: {
+      ...req.body,
+      ...(imageUrl && { imageUrl }),
+    },
     select: announcementSelect,
   });
 

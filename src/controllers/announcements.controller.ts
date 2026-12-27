@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import logger from '../logger';
 import prisma from '../../prisma/client';
+import { uploadToCloudinary } from '../config/cloudinary';
 import { getAnnouncementsQuerySchema, announcementIdParamSchema } from '../validators/announcements.validator';
 
 const announcementSelect = {
@@ -9,6 +10,7 @@ const announcementSelect = {
   description: true,
   price: true,
   category: true,
+  imageUrl: true,
   createdAt: true,
   updatedAt: true,
   user: {
@@ -138,12 +140,18 @@ export const createAnnouncement = async (req: Request, res: Response) => {
   const { title, description, price, category } = req.body;
   const userId = req.user!.sub;
 
+  let imageUrl: string | undefined;
+   if (req.file) {
+    imageUrl = await uploadToCloudinary(req.file.path);
+  }
+
   const announcement = await prisma.announcement.create({
     data: {
       title,
       description,
       price,
       category,
+      imageUrl,
       userId,
     },
     select: announcementSelect,
@@ -153,6 +161,9 @@ export const createAnnouncement = async (req: Request, res: Response) => {
     { announcementId: announcement.id, userId, category: announcement.category },
     'Announcement created'
   );
+  if (imageUrl) {
+    logger.info('Announcement photo uploaded');
+  }
   return res.status(201).json(announcement);
 };
 
@@ -165,6 +176,12 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
         field: issue.path.join('.'),
         message: issue.message,
       })),
+    });
+  }
+
+  if (Object.keys(req.body).length === 0 && !req.file) {
+    return res.status(400).json({
+      message: 'At least one field or image must be provided for update',
     });
   }
 
@@ -182,6 +199,7 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
   }
 
   if (existing.userId !== userId) {
+    if (req.file) await fs.unlink(req.file.path).catch(() => {});
     return res.status(403).json({
       message: 'Access denied',
     });
@@ -193,6 +211,13 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
     select: announcementSelect,
   });
 
+
+  if (imageUrl) {
+    logger.info(
+      { announcementId: updated.id, userId, imageUrl },
+      'Announcement photo uploaded'
+    );
+  }
   return res.status(200).json(updated);
 };
 

@@ -82,7 +82,7 @@ export const createAnnouncementSchema = z.object({
     .min(10, 'Description must be at least 10 characters')
     .max(2000, 'Description must be at most 2000 characters')
     .openapi({ example: 'Гірський велосипед, 21 швидкість' }),
-  price: z
+  price: z.coerce
     .number({ message: 'Price must be a number' })
     .positive('Price must be greater than 0')
     .openapi({ example: 8000 }),
@@ -102,8 +102,10 @@ registry.registerPath({
     body: {
       required: true,
       content: {
-        'application/json': {
-          schema: createAnnouncementSchema,
+        'multipart/form-data': {
+          schema: createAnnouncementSchema.extend({
+          image: z.any().optional().openapi({ type: 'string', format: 'binary' }),
+        }),
         },
       },
     },
@@ -117,10 +119,7 @@ registry.registerPath({
 
 
 export const updateAnnouncementSchema = createAnnouncementSchema
-  .partial()
-  .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one field must be provided for update',
-  });
+  .partial();
 
 // PATCH /announcements/{id}
 registry.registerPath({
@@ -134,8 +133,10 @@ registry.registerPath({
     body: {
       required: true,
       content: {
-        'application/json': {
-          schema: updateAnnouncementSchema,
+        'multipart/form-data': {
+          schema: updateAnnouncementSchema.extend({
+          image: z.any().optional().openapi({ type: 'string', format: 'binary' }),
+        }),
         },
       },
     },

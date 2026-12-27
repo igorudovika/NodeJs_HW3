@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import fs from 'fs/promises';
 import logger from '../logger';
 import prisma from '../../prisma/client';
 import { uploadToCloudinary } from '../config/cloudinary';
@@ -180,6 +181,7 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
   }
 
   if (Object.keys(req.body).length === 0 && !req.file) {
+    if (req.file) await fs.unlink(req.file.path).catch(() => {});
     return res.status(400).json({
       message: 'At least one field or image must be provided for update',
     });
@@ -199,6 +201,7 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
     select: { userId: true },
   });
   if (!existing) {
+    if (req.file) await fs.unlink(req.file.path).catch(() => {});
     return res.status(404).json({
       message: 'Announcement not found',
     });

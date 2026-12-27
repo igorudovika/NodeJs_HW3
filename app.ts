@@ -36,8 +36,8 @@ app.use(
 app.use(
   pinoHttp({
     logger,
-    OnSuccess: (req, res) => `${req.method} ${req.url} -> ${res.statusCode}`,
-    OnError: (req, res, err) => `${req.method} ${req.url} -> ${res.statusCode} (${err.message})`,
+    customSuccessMessage: (req, res) => `${req.method} ${req.url} -> ${res.statusCode}`,
+    customErrorMessage: (req, res, err) => `${req.method} ${req.url} -> ${res.statusCode} (${err.message})`,
   })
 );
 
@@ -90,8 +90,12 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(
-    `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
-  );
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    logger.info(
+      `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
+    );
+  });
+}
+
+export default app;

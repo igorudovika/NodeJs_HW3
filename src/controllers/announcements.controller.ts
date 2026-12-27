@@ -1,0 +1,230 @@
+import { Request, Response } from 'express';
+import prisma from '../../prisma/client';
+import { getAnnouncementsQuerySchema, announcementIdParamSchema } from '../validators/announcements.validator';
+
+const announcementSelect = {
+  id: true,
+  title: true,
+  description: true,
+  price: true,
+  category: true,
+  createdAt: true,
+  updatedAt: true,
+  user: {
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      name: true,
+    },
+  },
+};
+
+
+export const getAnnouncements = async (req: Request, res: Response) => {
+  const parsed = getAnnouncementsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: 'Invalid query parameters',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const { page, search, sort } = parsed.data;
+  const perPage = 10;
+  const skip = (page - 1) * perPage;
+
+  const where = search
+    ? {
+        title: {
+          contains: search,
+          mode: 'insensitive' as const,
+        },
+      }
+    : {};
+
+  const [announcements, total] = await Promise.all([
+    prisma.announcement.findMany({
+      where,
+      orderBy: {
+        createdAt: sort === 'oldest' ? 'asc' : 'desc',
+      },
+      skip,
+      take: perPage,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        price: true,
+        category: true,
+        createdAt: true,
+        updatedAt: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+    }),
+    prisma.announcement.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(total / perPage);
+
+  return res.status(200).json({
+    data: announcements,
+    pagination: {
+      total,
+      page,
+      totalPages,
+      perPage,
+    },
+  });
+};
+
+
+export const getAnnouncementById = async (req: Request, res: Response) => {
+  const parsed = announcementIdParamSchema.safeParse(req.params);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: 'Invalid announcement ID',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const { id } = parsed.data;
+
+  const announcement = await prisma.announcement.findUnique({
+   where: { id },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      price: true,
+      category: true,
+      createdAt: true,
+      updatedAt: true,
+      user: {
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!announcement) {
+    return res.status(404).json({
+      message: 'Announcement not found',
+    });
+  }
+
+  return res.status(200).json(announcement);
+};
+
+export const createAnnouncement = async (req: Request, res: Response) => {
+  const { title, description, price, category } = req.body;
+  const userId = req.user!.sub;
+
+  const announcement = await prisma.announcement.create({
+    data: {
+      title,
+      description,
+      price,
+      category,
+      userId,
+    },
+    select: announcementSelect,
+  });
+
+  return res.status(201).json(announcement);
+};
+
+export const updateAnnouncement = async (req: Request, res: Response) => {
+  const parsed = announcementIdParamSchema.safeParse(req.params);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: 'Invalid announcement ID',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const { id } = parsed.data;
+  const userId = req.user!.sub;
+
+  const existing = await prisma.announcement.findUnique({
+    where: { id },
+    select: { userId: true },
+  });
+  if (!existing) {
+    return res.status(404).json({
+      message: 'Announcement not found',
+    });
+  }
+
+  if (existing.userId !== userId) {
+    return res.status(403).json({
+      message: 'Access denied',
+    });
+  }
+
+  const updated = await prisma.announcement.update({
+    where: { id },
+    data: req.body,
+    select: announcementSelect,
+  });
+
+  return res.status(200).json(updated);
+};
+
+export const deleteAnnouncement = async (req: Request, res: Response) => {
+  const parsed = announcementIdParamSchema.safeParse(req.params);
+  if (!parsed.success) {
+    return res.status(400).json({
+      message: 'Invalid announcement ID',
+      errors: parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const { id } = parsed.data;
+  const userId = req.user!.sub;
+  const existing = await prisma.announcement.findUnique({
+    where: { id },
+    select: { userId: true },
+  });
+
+  if (!existing) {
+    return res.status(404).json({
+      message: 'Announcement not found',
+    });
+  }
+
+  if (existing.userId !== userId) {
+    return res.status(403).json({
+      message: 'Access denied',
+    });
+  }
+
+  await prisma.announcement.delete({
+    where: { id },
+  });
+
+  return res.status(204).end();
+};

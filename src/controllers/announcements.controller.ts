@@ -58,23 +58,7 @@ export const getAnnouncements = async (req: Request, res: Response) => {
       },
       skip,
       take: perPage,
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        price: true,
-        category: true,
-        createdAt: true,
-        updatedAt: true,
-        user: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-            name: true,
-          },
-        },
-      },
+      select: announcementSelect
     }),
     prisma.announcement.count({ where }),
   ]);
@@ -109,23 +93,7 @@ export const getAnnouncementById = async (req: Request, res: Response) => {
 
   const announcement = await prisma.announcement.findUnique({
    where: { id },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      price: true,
-      category: true,
-      createdAt: true,
-      updatedAt: true,
-      user: {
-        select: {
-          id: true,
-          username: true,
-          email: true,
-          name: true,
-        },
-      },
-    },
+    select: announcementSelect
   });
 
   if (!announcement) {

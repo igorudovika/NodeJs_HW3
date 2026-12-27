@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import prisma from '../../prisma/client';
+import logger from '../logger';
 
 const JWT_SECRET = process.env.JWT_SECRET!;
 
@@ -72,6 +73,7 @@ export const register = async (req: Request, res: Response) => {
     return { user, accessToken, refreshToken };
   });
 
+  logger.info({ userId: result.user.id, username: result.user.username }, 'New user registered');
   return res.status(201).json(result);
 };
 
@@ -120,6 +122,7 @@ export const login = async (req: Request, res: Response) => {
 
   const { password: _, ...userWithoutPassword } = user;
 
+  logger.info({ userId: user.id, username: user.username }, 'User logged in');
   return res.status(200).json({
     user: userWithoutPassword,
     accessToken,

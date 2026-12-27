@@ -1,6 +1,8 @@
 import express from "express";
 import helmet from 'helmet';
 import cors from 'cors';
+import pinoHttp from 'pino-http';
+import logger from './src/logger';
 import authRoutes from './src/routes/auth.routes';
 import { authRateLimiter } from './src/middleware/rateLimiter';
 import announcementsRoutes from './src/routes/announcements.routes';
@@ -28,6 +30,14 @@ app.use(
       }
     },
     credentials: true,
+  })
+);
+
+app.use(
+  pinoHttp({
+    logger,
+    OnSuccess: (req, res) => `${req.method} ${req.url} -> ${res.statusCode}`,
+    OnError: (req, res, err) => `${req.method} ${req.url} -> ${res.statusCode} (${err.message})`,
   })
 );
 

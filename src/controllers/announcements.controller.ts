@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import logger from '../logger';
 import prisma from '../../prisma/client';
 import { getAnnouncementsQuerySchema, announcementIdParamSchema } from '../validators/announcements.validator';
 
@@ -148,6 +149,10 @@ export const createAnnouncement = async (req: Request, res: Response) => {
     select: announcementSelect,
   });
 
+  logger.info(
+    { announcementId: announcement.id, userId, category: announcement.category },
+    'Announcement created'
+  );
   return res.status(201).json(announcement);
 };
 

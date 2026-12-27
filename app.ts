@@ -1,20 +1,44 @@
 import express from "express";
+import helmet from 'helmet';
+import cors from 'cors';
 import authRoutes from './src/routes/auth.routes';
+import { authRateLimiter } from './src/middleware/rateLimiter';
 import announcementsRoutes from './src/routes/announcements.routes';
 import type { NextFunction, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
-
 import { generateOpenApiDocument } from "./src/openapi.ts";
 
 const app = express();
+
+app.use(helmet());
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(cookieParser());
 const openApiDocument = generateOpenApiDocument();
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
-app.use('/auth', authRoutes);
+
+
+app.use('/auth',authRateLimiter, authRoutes);
 app.use('/announcements', announcementsRoutes);
 
 // 404 Not Found handler - must be after all routes

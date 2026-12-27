@@ -185,6 +185,12 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
     });
   }
 
+    let imageUrl: string | undefined;
+   if (req.file) {
+    imageUrl = await uploadToCloudinary(req.file.path);
+  }
+
+
   const { id } = parsed.data;
   const userId = req.user!.sub;
 
